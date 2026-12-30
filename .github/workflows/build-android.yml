@@ -1,0 +1,45 @@
+name: Build Rust Mod (Android ARM64)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Rust & Android ARM64 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo builds
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build Android .so (arm64-v8a)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          cargo ndk -t arm64-v8a -p 26 -o ./build_out/jniLibs build --release
+
+      - name: Package .hnmod
+        run: |
+          mkdir -p staging/lib/arm64-v8a dist
+          cp horizon-native.json staging/
+          cp build_out/jniLibs/arm64-v8a/libdango_music_port.so staging/lib/arm64-v8a/
+          (cd staging && zip -r ../dist/dango_music_port.hnmod .)
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dango-music-android-hnmod
+          path: dist/dango_music_port.hnmod
+          retention-days: 14
